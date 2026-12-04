@@ -19,6 +19,8 @@ pdv/sw.js           service worker mínimo (sem cache)
 app/manifest.json   instalação do app no celular
 app/sw.js           service worker mínimo (sem cache)
 supabase/schema.sql tabelas, regras e dados de exemplo
+supabase/002_fechamento.sql  fechamento de caixa (rodar uma vez, depois do schema.sql)
+assets/qrcode.js    gerador de QR Code (biblioteca MIT de Kazuhiko Arase)
 netlify.toml
 ```
 
@@ -48,6 +50,19 @@ Para atualizar, copie a pasta inteira por cima do repositório, mantendo a estru
 - **Sem instalar:** toque em "Tela cheia" na barra lateral do PDV. O navegador sai da tela cheia ao recarregar a página.
 - O `pdv/sw.js` não guarda nada em cache; ele existe só para permitir a instalação.
 
+## Impressão no M10
+
+- Os botões "Imprimir comprovante", "Imprimir QR Code" e "Imprimir fechamento" montam um cupom na largura do papel e abrem a impressão do navegador.
+- A largura do papel vem de `CUPOM_LARGURA_MM` em `assets/config.js` (58 por padrão; use 80 se a bobina for de 80 mm). `PIX_CHAVE` é a chave mostrada no QR Code simulado. As duas linhas são opcionais.
+- O navegador só imprime em impressoras que o Android oferece na tela de impressão. Se a impressora interna do M10 não aparecer nessa tela, a página web não tem como acioná-la; nesse caso o caminho é um aplicativo Android que use o SDK da Elgin.
+- O QR Code de Pix é simulado: contém só um texto e não realiza pagamento.
+
+## Fechamento de caixa
+
+- Rode `supabase/002_fechamento.sql` uma vez no SQL Editor (não apaga dados).
+- Em Resumo > Fechar caixa, informe o dinheiro contado; o sistema compara com o dinheiro recebido nas vendas do dia e grava o fechamento.
+- Não há abertura de caixa (troco inicial) e o fechamento não bloqueia novas vendas.
+
 ## Roteiro de teste
 
 1. No celular (app): Início > Pedir lanche (Ana Clara) > adicione itens > Ver pedido > Confirmar.
@@ -67,4 +82,4 @@ Para atualizar, copie a pasta inteira por cima do repositório, mantendo a estru
 
 - **Sem login.** Qualquer pessoa com o link lê os dados e pode criar pedidos, avançar status, recarregar e mudar limites. Use somente dados fictícios.
 - Recarga, Pix e cartão são simulados; não há pagamento real.
-- Sem impressão de comprovante, cancelamento ou estorno.
+- Sem cancelamento ou estorno.

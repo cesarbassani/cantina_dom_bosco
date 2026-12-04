@@ -7,5 +7,9 @@ window.CANTINA_CONFIG = {
   // Família de teste mostrada no app (coluna "familia" da tabela alunos).
   FAMILIA: 'demo',
   // Intervalo de atualização das telas, em milissegundos.
-  INTERVALO_MS: 3000
+  INTERVALO_MS: 3000,
+  // Largura do papel da impressora do PDV, em milímetros (58 ou 80).
+  CUPOM_LARGURA_MM: 58,
+  // Chave Pix mostrada no QR Code SIMULADO (ainda não realiza pagamento).
+  PIX_CHAVE: '6784568150'
 };

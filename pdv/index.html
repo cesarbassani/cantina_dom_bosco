@@ -90,6 +90,23 @@
 .panel { flex: 1 1 0%; min-width: 0; padding: 20px 22px; overflow-y: auto; }
 .bar { height: 12px; border-radius: 6px; background: #F1E4D3; margin-top: 6px; }
 .bar i { display: block; height: 12px; border-radius: 6px; background: #4A2609; }
+.orow { display: flex; align-items: center; width: 100%; min-height: 58px; padding: 6px 0; border: 0; border-bottom: 1px solid #EFE2D2; background: transparent; text-align: left; font-size: 15px; }
+.qrbox { display: inline-block; padding: 8px; background: #FFFFFF; border-radius: 10px; }
+.qrbox img, #print img { display: block; margin: 0 auto; }
+/* Cupom: só aparece na impressão */
+#print { display: none; }
+.cp-c { text-align: center; }
+.cp-b { font-weight: bold; }
+.cp-big { font-size: 15px; font-weight: bold; }
+.cp-r { display: flex; justify-content: space-between; }
+.cp-r span:last-child { text-align: right; white-space: nowrap; padding-left: 6px; }
+.cp-hr { border-top: 1px dashed #000000; margin: 5px 0; }
+@media print {
+  @page { margin: 0; }
+  html, body { height: auto; background: #FFFFFF; }
+  .shell, #modal, #toast { display: none !important; }
+  #print { display: block; padding: 2mm 3mm 8mm; color: #000000; font-family: "Courier New", Courier, monospace; font-size: 12px; line-height: 1.35; }
+}
 .rank { width: 32px; height: 32px; line-height: 32px; border-radius: 16px; background: #F1E4D3; font-size: 15px; font-weight: 800; text-align: center; margin-right: 14px; }
 </style>
 </head>
@@ -119,10 +136,12 @@
   <div class="view" id="v-resumo"><div class="page col" id="resumo"></div></div>
 </div>
 <div id="modal"></div>
+<div id="print"></div>
 <div id="toast" class="toast" role="status"></div>
 
 <script src="../assets/config.js"></script>
 <script src="../assets/common.js"></script>
+<script src="../assets/qrcode.js"></script>
 <script>
 (function () {
   var fmt = CF.fmt, esc = CF.esc;
@@ -130,7 +149,8 @@
     view: 'caixa', produtos: [], alunos: [], pedidos: [],
     cat: 'todos', query: '', cart: {}, alunoId: null,
     modal: null, method: 'dinheiro', received: 0, sq: '', busy: false, done: null,
-    filtro: 'todos', busyOrder: null, sigPedidos: '', sigAlunos: ''
+    filtro: 'todos', busyOrder: null, sigPedidos: '', sigAlunos: '',
+    orderId: null, contado: 0, fpor: '', fechamento: null
   };
   function $(id) { return document.getElementById(id); }
   function byId(list, id) { for (var i = 0; i < list.length; i++) { if (String(list[i].id) === String(id)) { return list[i]; } } return null; }
@@ -218,7 +238,11 @@
     if (S.modal === 'pay') { h = modalPay(); }
     else if (S.modal === 'done') { h = modalDone(); }
     else if (S.modal === 'pick') { h = modalPick(); }
+    else if (S.modal === 'order') { h = modalOrder(); }
+    else if (S.modal === 'fech') { h = modalFech(); }
+    else if (S.modal === 'fechado') { h = modalFechado(); }
     $('modal').innerHTML = h;
+    if (S.modal === 'fech') { var fp = $('fpor'); if (fp) { fp.value = S.fpor; } }
     if (S.modal === 'pick') { renderPickList(); var inp = $('sq'); if (inp) { inp.value = S.sq; } }
   }
   function modalPay() {
@@ -255,10 +279,18 @@
         '<div class="result row between' + (st.ok ? '' : ' warn') + '"><span style="font-size:17px;font-weight:700">Saldo após a compra</span><span style="font-size:30px;font-weight:800">' + CF.fmtSigned(st.after) + '</span></div>' +
         (st.ok ? '' : '<p class="alert" role="alert" style="margin-top:12px">' + esc(st.msg) + '</p>');
     } else {
-      h += '<div style="min-height:300px;border-radius:16px;border:2px dashed #C8964A;background:#FAF3EA;padding:40px 24px;text-align:center">' +
-        '<div style="font-size:22px;font-weight:800">' + (S.method === 'pix' ? 'Pagamento por Pix' : 'Pagamento no cartão') + '</div>' +
-        '<p class="muted" style="margin-top:12px">Protótipo: a integração de Pix e cartão ainda não existe.</p>' +
-        '<p class="muted" style="margin-top:8px">Confirme o recebimento e finalize a venda.</p></div>';
+      if (S.method === 'pix') {
+        h += '<div style="min-height:300px;border-radius:16px;border:2px dashed #C8964A;background:#FAF3EA;padding:18px 24px;text-align:center">' +
+          '<div style="font-size:20px;font-weight:800">Pagamento por Pix</div>' +
+          '<div class="qrbox" style="margin-top:10px">' + qrImg(pixTexto(st.total), 4) + '</div>' +
+          '<p class="muted" style="margin-top:8px;font-size:14px">QR Code simulado: ainda não realiza pagamento.</p>' +
+          '<button type="button" class="btn btn-outline" style="margin-top:10px" data-a="print-pix">Imprimir QR Code</button></div>';
+      } else {
+        h += '<div style="min-height:300px;border-radius:16px;border:2px dashed #C8964A;background:#FAF3EA;padding:40px 24px;text-align:center">' +
+          '<div style="font-size:22px;font-weight:800">Pagamento no cartão</div>' +
+          '<p class="muted" style="margin-top:12px">Protótipo: a integração de cartão ainda não existe.</p>' +
+          '<p class="muted" style="margin-top:8px">Confirme o recebimento e finalize a venda.</p></div>';
+      }
     }
     h += '</div></div><button type="button" class="btn btn-primary btn-lg btn-block' + (st.ok && !S.busy ? '' : ' off') + '" style="margin-top:20px" data-a="finish">' +
       (S.busy ? 'Enviando…' : 'Finalizar venda') + '</button></div></div>';
@@ -271,7 +303,8 @@
       '<p class="muted" style="font-size:17px;margin-top:10px">Pedido nº ' + d.numero + ' · ' + esc(d.quem) + ' · ' + fmt(d.total) + '</p>' +
       '<p class="muted" style="font-size:15px;margin-top:4px">Enviado para a fila de pedidos.</p>' +
       (d.label ? '<div class="totalbox" style="display:inline-block;margin-top:20px;padding:18px 40px"><div style="font-size:16px;font-weight:600">' + d.label + '</div><div class="big" style="font-size:44px">' + fmt(d.valor) + '</div></div>' : '') +
-      '<button type="button" class="btn btn-primary btn-lg btn-block" style="margin-top:24px" data-a="newsale">Nova venda</button></div></div>';
+      '<div style="display:flex;margin-top:24px"><div style="width:50%;padding-right:6px"><button type="button" class="btn btn-outline btn-lg btn-block" data-a="print-done">Imprimir comprovante</button></div>' +
+      '<div style="width:50%;padding-left:6px"><button type="button" class="btn btn-primary btn-lg btn-block" data-a="newsale">Nova venda</button></div></div></div></div>';
   }
   function modalPick() {
     return '<div class="scrim"><div class="dialog sm" role="dialog" aria-label="Identificar aluno">' +
@@ -330,22 +363,83 @@
     $('pedidos').innerHTML = h + '</div>';
   }
 
-  /* ---------- Resumo ---------- */
-  function renderResumo() {
-    var total = 0, n = S.pedidos.length, forma = { carteira: 0, dinheiro: 0, pix: 0, cartao: 0 }, canal = { app: [0, 0], balcao: [0, 0] }, prod = {}, i, j;
-    for (i = 0; i < n; i++) {
-      var o = S.pedidos[i];
-      total += o.total_centavos; forma[o.forma_pagamento] += o.total_centavos;
-      canal[o.origem][0] += o.total_centavos; canal[o.origem][1]++;
-      for (j = 0; j < (o.pedido_itens || []).length; j++) { var it = o.pedido_itens[j]; prod[it.nome] = (prod[it.nome] || 0) + it.quantidade; }
+  /* ---------- Impressão (cupom) ---------- */
+  var LARGURA_MM = Number(CF.cfg.CUPOM_LARGURA_MM) || 58;
+  var PIX_CHAVE = CF.cfg.PIX_CHAVE || 'chave-pix-simulada';
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function dataHora(iso) { var d = iso ? new Date(iso) : new Date(); return two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()); }
+  function cpRow(l, r, cls) { return '<div class="cp-r' + (cls ? ' ' + cls : '') + '"><span>' + esc(l) + '</span><span>' + esc(r) + '</span></div>'; }
+  var HR = '<div class="cp-hr"></div>';
+  function cpHead(titulo) { return '<div class="cp-c cp-big">CANTINA FIRENZE</div><div class="cp-c">Dom Bosco</div>' + (titulo ? '<div class="cp-c cp-b" style="margin-top:4px">' + titulo + '</div>' : '') + HR; }
+  function qrImg(texto, cell) {
+    if (typeof qrcode === 'undefined') { return ''; }
+    var q = qrcode(0, 'M'); q.addData(texto); q.make();
+    return q.createImgTag(cell, cell * 2);
+  }
+  /* QR SIMULADO (só texto). Para Pix de verdade, trocar por um "copia e cola" gerado com a chave da cantina. */
+  function pixTexto(total) { return 'PIX SIMULADO - Cantina Firenze - valor ' + fmt(total) + ' - chave ' + PIX_CHAVE; }
+  function cupomPedido(o, saldo) {
+    var h = cpHead('COMPROVANTE DE PEDIDO') + cpRow('Pedido nº ' + o.numero, dataHora(o.criado_em)) +
+      cpRow(o.origem === 'app' ? 'Pedido pelo app' : 'Venda no balcão', o.retirada || '');
+    if (o.alunos) { h += '<div>Aluno: ' + esc(o.alunos.nome + ' · ' + o.alunos.turma) + '</div>'; }
+    h += HR;
+    for (var i = 0; i < (o.pedido_itens || []).length; i++) {
+      var it = o.pedido_itens[i];
+      h += '<div>' + esc(it.nome) + '</div>';
+      h += (it.preco_centavos === undefined || it.preco_centavos === null) ? cpRow(it.quantidade + ' un.', '') : cpRow(it.quantidade + ' x ' + fmt(it.preco_centavos), fmt(it.quantidade * it.preco_centavos));
     }
-    var top = []; for (var k in prod) { if (prod.hasOwnProperty(k)) { top.push([k, prod[k]]); } }
-    top.sort(function (a, b) { return b[1] - a[1]; });
+    h += HR + cpRow('TOTAL', fmt(o.total_centavos), 'cp-big') + cpRow('Pagamento', CF.FORMA[o.forma_pagamento]);
+    if (o.forma_pagamento === 'dinheiro' && o.recebido_centavos !== null && o.recebido_centavos !== undefined) { h += cpRow('Recebido', fmt(o.recebido_centavos)) + cpRow('Troco', fmt(o.troco_centavos)); }
+    if (saldo !== null && saldo !== undefined) { h += cpRow('Saldo restante', fmt(saldo)); }
+    return h + HR + '<div class="cp-c">Não é documento fiscal</div>';
+  }
+  function cupomPix(total) {
+    return cpHead('PAGAMENTO POR PIX') + cpRow('Valor', fmt(total), 'cp-big') + '<div style="margin:8px 0">' + qrImg(pixTexto(total), 4) + '</div>' +
+      '<div class="cp-c">Chave: ' + esc(PIX_CHAVE) + '</div>' + HR + '<div class="cp-c cp-b">QR CODE SIMULADO</div><div class="cp-c">Não realiza pagamento</div><div class="cp-c">' + dataHora() + '</div>';
+  }
+  function cupomFechamento() {
+    var c = resumoCalc(), f = S.fechamento;
+    var h = cpHead(f ? 'FECHAMENTO DE CAIXA' : 'RESUMO DO DIA (PARCIAL)') + cpRow('Emitido em', dataHora()) + HR +
+      cpRow('Vendas', String(c.n)) + cpRow('TOTAL VENDIDO', fmt(c.total), 'cp-big') + cpRow('Ticket médio', fmt(c.n ? c.total / c.n : 0)) + HR +
+      cpRow('Carteira do aluno', fmt(c.forma.carteira)) + cpRow('Dinheiro', fmt(c.forma.dinheiro)) + cpRow('Pix', fmt(c.forma.pix)) + cpRow('Cartão', fmt(c.forma.cartao)) + HR +
+      cpRow('Balcão (' + c.canal.balcao[1] + ')', fmt(c.canal.balcao[0])) + cpRow('App (' + c.canal.app[1] + ')', fmt(c.canal.app[0]));
+    if (f) {
+      h += HR + cpRow('Fechado em', dataHora(f.criado_em)) + (f.fechado_por ? cpRow('Fechado por', f.fechado_por) : '') +
+        cpRow('Dinheiro esperado', fmt(f.dinheiro_centavos)) + cpRow('Dinheiro contado', fmt(f.contado_centavos)) +
+        cpRow(f.diferenca_centavos === 0 ? 'Sem diferença' : (f.diferenca_centavos > 0 ? 'Sobra' : 'Falta'), fmt(f.diferenca_centavos), 'cp-b');
+      if (f.vendas !== c.n) { h += '<div class="cp-c" style="margin-top:4px">Houve vendas depois do fechamento</div>'; }
+    }
+    return h + HR + '<div class="cp-c">Não é documento fiscal</div>';
+  }
+  function doPrint(html) {
+    var el = $('print');
+    el.style.width = LARGURA_MM + 'mm';
+    el.innerHTML = html;
+    setTimeout(function () { window.print(); }, 250);
+  }
+
+  /* ---------- Resumo ---------- */
+  function resumoCalc() {
+    var c = { total: 0, n: S.pedidos.length, forma: { carteira: 0, dinheiro: 0, pix: 0, cartao: 0 }, canal: { app: [0, 0], balcao: [0, 0] } };
+    for (var i = 0; i < c.n; i++) {
+      var o = S.pedidos[i];
+      c.total += o.total_centavos; c.forma[o.forma_pagamento] += o.total_centavos;
+      c.canal[o.origem][0] += o.total_centavos; c.canal[o.origem][1]++;
+    }
+    return c;
+  }
+  function quemPedido(o) { return o.alunos ? o.alunos.nome + ' · ' + o.alunos.turma : 'Venda no balcão'; }
+  function renderResumo() {
+    var c = resumoCalc(), total = c.total, n = c.n, forma = c.forma, canal = c.canal, i, f = S.fechamento;
     var max = Math.max(forma.carteira, forma.dinheiro, forma.pix, forma.cartao, 1);
     function tile(label, value, dark) {
       return '<div class="tilew"><div class="tile ' + (dark ? '' : 'card') + '"' + (dark ? ' style="background:#4A2609;color:#F6E9DA"' : '') + '><div style="font-size:15px;font-weight:600"' + (dark ? '' : ' class="muted"') + '>' + label + '</div><div class="v"' + (dark ? ' style="color:#FFFFFF"' : '') + '>' + value + '</div></div></div>';
     }
-    var h = '<div style="flex:0 0 auto"><h1 class="h1">Resumo de vendas</h1><span class="muted" style="font-size:15px">Hoje · atualizado automaticamente</span></div><div class="tiles" style="flex:0 0 auto">' +
+    var sub = f ? 'Caixa fechado às ' + CF.hora(f.criado_em) + (f.fechado_por ? ' por ' + esc(f.fechado_por) : '') + ' · ' + (f.diferenca_centavos === 0 ? 'sem diferença' : (f.diferenca_centavos > 0 ? 'sobra de ' : 'falta de ') + fmt(f.diferenca_centavos)) : 'Hoje · atualizado automaticamente';
+    var h = '<div class="row" style="flex:0 0 auto"><div class="grow"><h1 class="h1">Resumo de vendas</h1><span class="muted" style="font-size:15px">' + sub + '</span></div>' +
+      '<button type="button" class="btn btn-outline" style="height:52px;margin-right:10px" data-a="print-fech">Imprimir fechamento</button>' +
+      '<button type="button" class="btn btn-primary" style="height:52px" data-a="fechar">Fechar caixa</button></div>' +
+      '<div class="tiles" style="flex:0 0 auto">' +
       tile('Total vendido', fmt(total), true) + tile('Vendas', n, false) + tile('Ticket médio', fmt(n ? total / n : 0), false) + tile('Recebido em dinheiro', fmt(forma.dinheiro), false) + '</div>';
     h += '<div class="halves"><div class="halfw"><section class="card panel"><h2 style="font-size:18px;font-weight:800;margin-bottom:6px">Por forma de pagamento</h2>';
     var fs = ['carteira', 'dinheiro', 'pix', 'cartao'];
@@ -357,12 +451,74 @@
     for (i = 0; i < cs.length; i++) {
       h += '<div style="width:50%;padding:0 6px"><div style="background:#F6E9DA;border-radius:14px;padding:14px 16px"><div style="font-size:15px;font-weight:700">' + cs[i][1] + '</div><div style="font-size:24px;font-weight:800">' + fmt(canal[cs[i][0]][0]) + '</div><div style="font-size:14px;color:#6B4A33">' + canal[cs[i][0]][1] + ' ' + cs[i][2] + '</div></div></div>';
     }
-    h += '</div></section></div><div class="halfw"><section class="card panel"><h2 style="font-size:18px;font-weight:800">Mais vendidos</h2>';
-    if (!top.length) { h += '<p class="empty">Nenhuma venda hoje.</p>'; }
-    for (i = 0; i < top.length && i < 6; i++) {
-      h += '<div class="row" style="height:56px;border-bottom:1px solid #EFE2D2"><span class="rank"' + (i === 0 ? ' style="background:#E3B36B"' : '') + '>' + (i + 1) + '</span><span class="grow" style="font-size:17px;font-weight:700">' + esc(top[i][0]) + '</span><span style="color:#6B4A33">' + top[i][1] + ' un.</span></div>';
+    h += '</div></section></div><div class="halfw"><section class="card panel"><h2 style="font-size:18px;font-weight:800">Pedidos de hoje</h2><p class="muted" style="font-size:14px;margin-top:2px">Toque em um pedido para ver os detalhes.</p>';
+    if (!n) { h += '<p class="empty">Nenhuma venda hoje.</p>'; }
+    for (i = n - 1; i >= 0; i--) {
+      var o = S.pedidos[i];
+      h += '<button type="button" class="orow" data-a="order" data-id="' + o.id + '"><span style="width:92px"><b style="font-size:16px">nº ' + o.numero + '</b><span class="muted" style="display:block;font-size:13px">' + CF.hora(o.criado_em) + '</span></span>' +
+        '<span class="grow"><span style="display:block;font-weight:700">' + esc(quemPedido(o)) + '</span><span class="muted" style="display:block;font-size:13px">' + (o.origem === 'app' ? 'App' : 'Balcão') + ' · ' + CF.FORMA[o.forma_pagamento] + ' · ' + CF.STATUS[o.status] + '</span></span>' +
+        '<b style="font-size:16px">' + fmt(o.total_centavos) + '</b></button>';
     }
     $('resumo').innerHTML = h + '</section></div></div>';
+  }
+  function modalOrder() {
+    var o = byId(S.pedidos, S.orderId);
+    if (!o) { return ''; }
+    var h = '<div class="scrim"><div class="dialog sm" role="dialog" aria-label="Detalhes do pedido"><div class="row between"><h2 style="font-size:24px;font-weight:800">Pedido nº ' + o.numero + '</h2>' +
+      '<button type="button" class="btn btn-ghost" style="height:44px" data-a="close">Fechar</button></div>' +
+      '<p class="muted" style="margin-top:6px">' + dataHora(o.criado_em) + ' · ' + (o.origem === 'app' ? 'Pedido pelo app' : 'Venda no balcão') + (o.retirada ? ' · retirada: ' + esc(o.retirada.toLowerCase()) : '') + '</p>' +
+      '<p style="font-size:17px;font-weight:700;margin-top:10px">' + esc(quemPedido(o)) + ' <span class="tag tag-dark" style="margin-left:6px">' + CF.STATUS[o.status] + '</span></p>' +
+      '<div class="card" style="margin-top:14px;padding:4px 18px;background:#FFFFFF">';
+    for (var i = 0; i < (o.pedido_itens || []).length; i++) {
+      var it = o.pedido_itens[i];
+      h += '<div class="kv row between"><span>' + it.quantidade + ' × ' + esc(it.nome) + '</span><b>' + fmt(it.quantidade * (it.preco_centavos || 0)) + '</b></div>';
+    }
+    h += '<div class="kv row between" style="font-size:19px;font-weight:800"><span>Total</span><span>' + fmt(o.total_centavos) + '</span></div></div>' +
+      '<p class="muted" style="margin-top:12px">Pagamento: ' + CF.FORMA[o.forma_pagamento] +
+      (o.forma_pagamento === 'dinheiro' && o.recebido_centavos !== null ? ' · recebido ' + fmt(o.recebido_centavos) + ' · troco ' + fmt(o.troco_centavos) : '') + '</p>' +
+      '<button type="button" class="btn btn-outline btn-lg btn-block" style="margin-top:18px" data-a="print-order">Imprimir comprovante</button></div></div>';
+    return h;
+  }
+  function modalFech() {
+    var c = resumoCalc(), diff = S.contado - c.forma.dinheiro, i;
+    var h = '<div class="scrim"><div class="dialog" role="dialog" aria-label="Fechar caixa"><div class="row between"><h2 style="font-size:24px;font-weight:800">Fechar caixa</h2>' +
+      '<button type="button" class="btn btn-ghost" style="height:44px" data-a="close">Voltar</button></div>' +
+      '<div style="display:flex;margin-top:18px"><div style="width:300px;flex:0 0 300px;margin-right:28px">' +
+      '<div class="totalbox"><div style="font-size:15px;font-weight:600">Total vendido hoje</div><div class="big">' + fmt(c.total) + '</div><div style="font-size:14px">' + c.n + ' vendas</div></div>' +
+      '<div class="card" style="margin-top:12px;padding:4px 18px;background:#FFFFFF">' +
+      '<div class="kv row between"><span class="muted" style="font-weight:600">Carteira</span><b>' + fmt(c.forma.carteira) + '</b></div>' +
+      '<div class="kv row between"><span class="muted" style="font-weight:600">Pix</span><b>' + fmt(c.forma.pix) + '</b></div>' +
+      '<div class="kv row between"><span class="muted" style="font-weight:600">Cartão</span><b>' + fmt(c.forma.cartao) + '</b></div>' +
+      '<div class="kv row between"><span class="muted" style="font-weight:600">Dinheiro esperado</span><b>' + fmt(c.forma.dinheiro) + '</b></div></div>' +
+      '<label for="fpor" class="muted" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">Fechado por (opcional)</label>' +
+      '<input class="search" id="fpor" type="text" autocomplete="off" style="display:block;width:100%;margin:0;background:#FFFFFF"></div><div class="grow">' +
+      '<div class="display row between"><span class="muted" style="font-size:15px;font-weight:700">Dinheiro contado na gaveta</span><span style="font-size:30px;font-weight:800">' + fmt(S.contado) + '</span></div><div class="keys">';
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←'];
+    for (i = 0; i < keys.length; i++) {
+      var lab = keys[i] === 'C' ? 'Limpar valor' : (keys[i] === '←' ? 'Apagar último dígito' : keys[i]);
+      h += '<div class="keyw"><button type="button" class="key" aria-label="' + lab + '" data-a="ckey" data-id="' + keys[i] + '">' + keys[i] + '</button></div>';
+    }
+    h += '</div><div class="result row between' + (diff === 0 ? '' : ' warn') + '"><span style="font-size:17px;font-weight:700">' + (diff === 0 ? 'Sem diferença' : (diff > 0 ? 'Sobra' : 'Falta')) +
+      '</span><span style="font-size:30px;font-weight:800">' + fmt(diff) + '</span></div></div></div>' +
+      '<button type="button" class="btn btn-primary btn-lg btn-block' + (S.busy ? ' off' : '') + '" style="margin-top:20px" data-a="confirm-fech">' + (S.busy ? 'Enviando…' : 'Confirmar fechamento') + '</button></div></div>';
+    return h;
+  }
+  function modalFechado() {
+    var f = S.fechamento;
+    return '<div class="scrim"><div class="dialog sm" role="dialog" aria-label="Caixa fechado" style="text-align:center">' +
+      '<h2 style="font-size:28px;font-weight:800;margin-top:12px">Caixa fechado</h2>' +
+      '<p class="muted" style="font-size:17px;margin-top:10px">' + f.vendas + ' vendas · ' + fmt(f.total_centavos) + '</p>' +
+      '<div class="totalbox" style="display:inline-block;margin-top:20px;padding:18px 40px"><div style="font-size:16px;font-weight:600">' + (f.diferenca_centavos === 0 ? 'Sem diferença no dinheiro' : (f.diferenca_centavos > 0 ? 'Sobra no dinheiro' : 'Falta no dinheiro')) + '</div><div class="big" style="font-size:44px">' + fmt(f.diferenca_centavos) + '</div></div>' +
+      '<div style="display:flex;margin-top:24px"><div style="width:50%;padding-right:6px"><button type="button" class="btn btn-outline btn-lg btn-block" data-a="print-fech">Imprimir fechamento</button></div>' +
+      '<div style="width:50%;padding-left:6px"><button type="button" class="btn btn-primary btn-lg btn-block" data-a="close">Concluir</button></div></div></div></div>';
+  }
+  function loadFechamento() {
+    CF.get('fechamentos?select=*&criado_em=gte.' + encodeURIComponent(CF.todayISO()) + '&order=criado_em.desc&limit=1', function (err, data) {
+      if (err || !data) { return; }
+      var f = data[0] || null;
+      if (JSON.stringify(f) === JSON.stringify(S.fechamento)) { return; }
+      S.fechamento = f; if (S.view === 'resumo') { renderResumo(); }
+    });
   }
 
   /* ---------- Dados ---------- */
@@ -372,7 +528,7 @@
     if (S.view === 'resumo') { renderResumo(); }
   }
   function loadPedidos() {
-    CF.get('pedidos?select=*,alunos(nome,turma),pedido_itens(nome,quantidade)&criado_em=gte.' + encodeURIComponent(CF.todayISO()) + '&order=numero.asc', function (err, data) {
+    CF.get('pedidos?select=*,alunos(nome,turma),pedido_itens(nome,quantidade,preco_centavos)&criado_em=gte.' + encodeURIComponent(CF.todayISO()) + '&order=numero.asc', function (err, data) {
       if (err || !data) { return; }
       var sig = JSON.stringify(data);
       if (sig === S.sigPedidos) { return; }
@@ -406,6 +562,7 @@
       $('nav-' + names[i]).className = 'navb' + (names[i] === v ? ' on' : '');
     }
     refreshViews();
+    if (v === 'resumo' && CF.configured) { loadFechamento(); }
   }
   CF.delegate({
     view: function (id) { setView(id); },
@@ -450,9 +607,13 @@
       CF.rpc('criar_pedido', { p_origem: 'balcao', p_aluno_id: a ? a.id : null, p_retirada: null, p_forma: method, p_itens: itens, p_recebido: method === 'dinheiro' ? received : null }, function (err, ped) {
         S.busy = false;
         if (err) { CF.toast(err); renderModal(); loadAlunos(); return; }
-        S.done = { numero: ped.numero, total: ped.total_centavos, quem: a ? a.nome + ' · ' + a.turma : 'Balcão', label: null, valor: 0 };
+        S.done = { numero: ped.numero, total: ped.total_centavos, quem: a ? a.nome + ' · ' + a.turma : 'Balcão', label: null, valor: 0, saldo: null };
+        ped.alunos = a ? { nome: a.nome, turma: a.turma } : null;
+        ped.pedido_itens = [];
+        for (var k = 0; k < lines.length; k++) { ped.pedido_itens.push({ nome: lines[k].p.nome, quantidade: lines[k].n, preco_centavos: lines[k].p.preco_centavos }); }
+        S.done.pedido = ped;
         if (method === 'dinheiro') { S.done.label = 'Troco'; S.done.valor = ped.troco_centavos; }
-        if (method === 'carteira') { S.done.label = 'Saldo restante'; S.done.valor = a.saldo_centavos - ped.total_centavos; }
+        if (method === 'carteira') { S.done.label = 'Saldo restante'; S.done.valor = a.saldo_centavos - ped.total_centavos; S.done.saldo = S.done.valor; }
         S.cart = {}; S.modal = 'done';
         renderModal(); renderGrid(); renderCart(); loadPedidos(); loadAlunos();
       });
@@ -465,6 +626,30 @@
       var d = document, el = d.documentElement;
       if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
       else { (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+    },
+    'print-done': function () { if (S.done && S.done.pedido) { doPrint(cupomPedido(S.done.pedido, S.done.saldo)); } },
+    'print-pix': function () { doPrint(cupomPix(cartTotal())); },
+    'print-order': function () { var o = byId(S.pedidos, S.orderId); if (o) { doPrint(cupomPedido(o, null)); } },
+    'print-fech': function () { doPrint(cupomFechamento()); },
+    order: function (id) { S.orderId = id; S.modal = 'order'; renderModal(); },
+    fechar: function () { S.contado = 0; S.modal = 'fech'; renderModal(); },
+    ckey: function (id) {
+      if (id === 'C') { S.contado = 0; }
+      else if (id === '←') { S.contado = Math.floor(S.contado / 10); }
+      else if (S.contado < 1000000) { S.contado = S.contado * 10 + Number(id); }
+      renderModal();
+    },
+    'confirm-fech': function () {
+      if (S.busy) { return; }
+      S.busy = true; renderModal();
+      CF.rpc('fechar_caixa', { p_contado: S.contado, p_fechado_por: S.fpor }, function (err, f) {
+        S.busy = false;
+        if (err) {
+          CF.toast(/fechar_caixa|schema cache|not find/i.test(err) ? 'Falta rodar o arquivo supabase/002_fechamento.sql no Supabase.' : err);
+          renderModal(); return;
+        }
+        S.fechamento = f; S.modal = 'fechado'; renderModal(); renderResumo();
+      });
     },
     filtro: function (id) { S.filtro = id; renderPedidos(); },
     advance: function (id) {
@@ -480,6 +665,7 @@
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'q') { S.query = ev.target.value; renderGrid(); }
     if (ev.target.id === 'sq') { S.sq = ev.target.value; renderPickList(); }
+    if (ev.target.id === 'fpor') { S.fpor = ev.target.value; }
   });
 
   /* Tela cheia: o botão só aparece no navegador comum; aberto pelo ícone da tela inicial ele não é necessário. */
