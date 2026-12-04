@@ -15,6 +15,8 @@ assets/logo.png
 assets/icon-*.png   ícones do PDV instalado
 pdv/manifest.json   instalação do PDV em tela cheia
 pdv/sw.js           service worker mínimo (sem cache)
+app/manifest.json   instalação do app no celular
+app/sw.js           service worker mínimo (sem cache)
 supabase/schema.sql tabelas, regras e dados de exemplo
 netlify.toml
 ```
