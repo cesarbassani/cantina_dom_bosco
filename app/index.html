@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4A2609">
+<title>Cantina Firenze — App</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+.app { display: flex; flex-direction: column; height: 100%; max-width: 520px; margin: 0 auto; background: #FAF3EA; }
+.screen { flex: 1 1 0%; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.pad { padding: 20px; }
+.tabs { flex: 0 0 72px; display: flex; background: #FFFBF6; border-top: 1.5px solid #E9DAC8; }
+.tab { flex: 1 1 0%; height: 72px; border: 0; background: transparent; color: #6B4A33; font-size: 13px; font-weight: 700; padding: 0; }
+.tab.on { color: #A5502C; font-weight: 800; }
+.tab span { display: block; margin-top: 4px; }
+.hero { background: #4A2609; color: #F6E9DA; padding: 24px 20px 20px; }
+.hero img { width: 52px; height: 52px; border-radius: 50%; margin-right: 14px; }
+.h1 { font-size: 24px; font-weight: 800; }
+.h2 { font-size: 18px; font-weight: 800; margin: 20px 0 10px; }
+.block { padding: 16px; margin-bottom: 12px; }
+.half { width: 50%; }
+.label { font-size: 14px; font-weight: 700; color: #6B4A33; margin: 14px 0 8px; }
+.chips { display: flex; flex-wrap: wrap; }
+.catbar { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 4px 20px 4px; }
+.catb { flex: 0 0 auto; height: 44px; padding: 0 14px; margin-right: 8px; border-radius: 12px; border: 0; background: #F1E4D3; font-size: 15px; font-weight: 700; }
+.catb.on { background: #E3B36B; }
+.item { padding: 10px; margin-bottom: 10px; }
+.item .pic { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-right: 12px; }
+.item.blocked .pic, .item.blocked .txt { opacity: 0.35; }
+.q { width: 26px; text-align: center; font-size: 17px; font-weight: 800; }
+.sticky { flex: 0 0 auto; padding: 10px 20px 12px; border-top: 1.5px solid #E9DAC8; background: #FAF3EA; }
+.kv { min-height: 46px; border-top: 1px solid #EFE2D2; font-size: 16px; }
+.kv:first-child { border-top: 0; }
+.step { padding: 7px 0; font-size: 16px; font-weight: 600; color: #6B4A33; }
+.step i { width: 28px; height: 28px; line-height: 24px; border-radius: 14px; border: 2px solid #B89C82; font-style: normal; font-size: 14px; font-weight: 800; text-align: center; margin-right: 12px; }
+.step.done i, .step.now i { background: #4A2609; border-color: #4A2609; color: #FFFFFF; }
+.step.done, .step.now { color: #4A2609; }
+.step.now { font-weight: 800; }
+.method { display: block; width: 100%; height: 48px; border-radius: 12px; border: 2px solid #E2CFB8; background: #FFFFFF; font-size: 16px; font-weight: 800; padding: 0; }
+.method.on { border-color: #4A2609; background: #F1D9B5; }
+.sw { width: 60px; height: 44px; padding: 5px 0; border: 0; background: transparent; }
+.sw b { display: block; width: 60px; height: 34px; border-radius: 17px; border: 2px solid #4A2609; background: #FFFBF6; position: relative; }
+.sw b:after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: #4A2609; }
+.sw.on b { background: #4A2609; }
+.sw.on b:after { left: 29px; background: #FFFFFF; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="screen" id="screen"></div>
+  <div id="sticky"></div>
+  <nav class="tabs" aria-label="Navegação do app" id="tabs"></nav>
+</div>
+<div id="toast" class="toast" role="status"></div>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/common.js"></script>
+<script>
+(function () {
+  var fmt = CF.fmt, esc = CF.esc;
+  var SLOTS = ['Recreio 9h30', 'Almoço 12h00'];
+  var ORDER = ['novo', 'preparo', 'pronto', 'entregue'];
+  var familia = (/[?&]familia=([^&]+)/.exec(location.search) || [])[1] || CF.cfg.FAMILIA || 'demo';
+  var S = {
+    view: 'inicio', step: 'menu', produtos: [], alunos: [], pedidos: [], movs: [],
+    kid: null, slot: 0, cat: 'todos', cart: {}, lastId: null, busy: false,
+    amount: 5000, forma: 'pix', sig: ''
+  };
+  function $(id) { return document.getElementById(id); }
+  function byId(list, id) { for (var i = 0; i < list.length; i++) { if (String(list[i].id) === String(id)) { return list[i]; } } return null; }
+  function kid() { return byId(S.alunos, S.kid) || S.alunos[0] || null; }
+  function primeiroNome(a) { return a.nome.split(' ').slice(0, 2).join(' '); }
+  function blocked(p) { var a = kid(); return !!a && (a.categorias_bloqueadas || []).indexOf(p.categoria) >= 0; }
+  function limRest(a) { return a.limite_diario_centavos === null ? null : a.limite_diario_centavos - (a.gasto_hoje_centavos || 0); }
+  function lines() { var out = []; for (var i = 0; i < S.produtos.length; i++) { var p = S.produtos[i]; if (S.cart[p.id]) { out.push({ p: p, n: S.cart[p.id] }); } } return out; }
+  function total() { var t = 0, l = lines(); for (var i = 0; i < l.length; i++) { t += l[i].n * l[i].p.preco_centavos; } return t; }
+  function count() { var t = 0, l = lines(); for (var i = 0; i < l.length; i++) { t += l[i].n; } return t; }
+
+  function kidChips() {
+    var h = '<div class="chips">';
+    for (var i = 0; i < S.alunos.length; i++) {
+      var a = S.alunos[i], on = kid() && String(a.id) === String(kid().id);
+      h += '<button type="button" class="chip' + (on ? ' on' : '') + '" data-a="kid" data-id="' + a.id + '">' + esc(primeiroNome(a)) + '</button>';
+    }
+    return h + '</div>';
+  }
+
+  function renderTabs() {
+    var tabs = [
+      ['inicio', 'Início', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'],
+      ['pedir', 'Pedir', 'M4 9h16l-1 11H5L4 9zM8 9V7a4 4 0 0 1 8 0v2'],
+      ['carteira', 'Carteira', 'M3 7h18v12H3zM3 7l2-3h12l2 3M16 13h2'],
+      ['controles', 'Controles', 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4']
+    ], h = '';
+    for (var i = 0; i < tabs.length; i++) {
+      h += '<button type="button" class="tab' + (S.view === tabs[i][0] ? ' on' : '') + '" data-a="view" data-id="' + tabs[i][0] + '">' + CF.icon(tabs[i][2], 24) + '<span>' + tabs[i][1] + '</span></button>';
+    }
+    $('tabs').innerHTML = h;
+  }
+
+  /* ---------- Início ---------- */
+  function orderCard(o) {
+    var a = byId(S.alunos, o.aluno_id);
+    return '<div class="card block"><div class="row between"><b style="font-size:17px">Pedido nº ' + o.numero + (a ? ' · ' + esc(primeiroNome(a)) : '') + '</b><b style="font-size:15px">' + fmt(o.total_centavos) + '</b></div>' +
+      '<div style="font-size:15px;color:#5F4330;margin-top:6px">' + esc(CF.itensTexto(o.pedido_itens)) + '</div>' +
+      '<div class="row between" style="margin-top:10px"><span class="tag ' + (o.status === 'entregue' ? 'tag-light' : 'tag-dark') + '">' + CF.STATUS[o.status] + '</span>' +
+      '<span class="muted" style="font-size:14px;font-weight:600">' + esc(o.retirada ? 'Retirada: ' + o.retirada.toLowerCase() : (o.origem === 'balcao' ? 'Compra no balcão' : '')) + '</span></div></div>';
+  }
+  function vInicio() {
+    var h = '<header class="hero row"><img src="../assets/logo.png" alt="Cantina Firenze"><div><div style="font-size:14px;font-weight:600">Cantina Firenze · Dom Bosco</div><h1 class="h1" style="color:#FFFFFF">Olá!</h1></div></header><div class="pad"><h2 class="h2" style="margin-top:0">Seus filhos</h2>';
+    if (!S.alunos.length) { h += '<p class="muted">Carregando…</p>'; }
+    for (var i = 0; i < S.alunos.length; i++) {
+      var a = S.alunos[i];
+      h += '<div class="card block"><div class="row between" style="align-items:flex-start"><div><div style="font-size:18px;font-weight:800">' + esc(a.nome) + '</div>' +
+        '<div class="muted" style="font-size:14px">' + esc(a.turma) + ' · limite diário ' + (a.limite_diario_centavos === null ? 'sem limite' : fmt(a.limite_diario_centavos)) + '</div>' +
+        (a.saldo_centavos < 1000 ? '<span class="tag" style="background:#E3B36B;border-color:#E3B36B;margin-top:6px">Saldo baixo</span>' : '') + '</div>' +
+        '<div style="text-align:right"><div class="muted" style="font-size:13px;font-weight:600">Saldo</div><b style="font-size:22px">' + fmt(a.saldo_centavos) + '</b></div></div>' +
+        '<div class="row" style="margin-top:14px"><div class="half" style="padding-right:5px"><button type="button" class="btn btn-primary btn-block" data-a="go-pedir" data-id="' + a.id + '">Pedir lanche</button></div>' +
+        '<div class="half" style="padding-left:5px"><button type="button" class="btn btn-outline btn-block" data-a="go-carteira" data-id="' + a.id + '">Recarregar</button></div></div></div>';
+    }
+    h += '<h2 class="h2">Pedidos de hoje</h2>';
+    if (!S.pedidos.length) { h += '<p class="muted">Nenhum pedido hoje.</p>'; }
+    for (i = 0; i < S.pedidos.length; i++) { h += orderCard(S.pedidos[i]); }
+    return h + '</div>';
+  }
+
+  /* ---------- Pedir ---------- */
+  function vMenu() {
+    var h = '<div class="pad" style="padding-bottom:8px"><h1 class="h1">Fazer pedido</h1><div class="label">Para quem</div>' + kidChips() + '<div class="label" style="margin-top:6px">Retirada</div><div class="chips">';
+    for (var i = 0; i < SLOTS.length; i++) { h += '<button type="button" class="chip' + (S.slot === i ? ' on' : '') + '" data-a="slot" data-id="' + i + '">' + SLOTS[i] + '</button>'; }
+    h += '</div></div><div class="catbar"><button type="button" class="catb' + (S.cat === 'todos' ? ' on' : '') + '" data-a="cat" data-id="todos">Todos</button>';
+    for (i = 0; i < CF.CATS.length; i++) { h += '<button type="button" class="catb' + (S.cat === CF.CATS[i][0] ? ' on' : '') + '" data-a="cat" data-id="' + CF.CATS[i][0] + '">' + CF.CATS[i][1] + '</button>'; }
+    h += '</div><div class="pad" style="padding-top:12px">';
+    for (i = 0; i < S.produtos.length; i++) {
+      var p = S.produtos[i];
+      if (S.cat !== 'todos' && p.categoria !== S.cat) { continue; }
+      var n = S.cart[p.id] || 0, b = blocked(p);
+      h += '<div class="card item row' + (b ? ' blocked' : '') + '"><span class="pic" style="background:' + CF.TINT[p.categoria] + '">' + CF.icon(CF.ICON[p.categoria], 30) + '</span>' +
+        '<div class="grow txt"><div style="font-size:16px;font-weight:700;line-height:1.2">' + esc(p.nome) + '</div><div style="font-size:15px;font-weight:800;color:#8A4322">' + fmt(p.preco_centavos) + '</div></div>';
+      if (b) { h += '<span class="tag tag-dark">Bloqueado</span>'; }
+      else if (!n) { h += '<button type="button" class="qbtn plus" aria-label="Adicionar ao pedido" data-a="add" data-id="' + p.id + '">+</button>'; }
+      else {
+        h += '<button type="button" class="qbtn" aria-label="Diminuir quantidade" data-a="dec" data-id="' + p.id + '">−</button><span class="q">' + n + '</span>' +
+          '<button type="button" class="qbtn plus" aria-label="Aumentar quantidade" data-a="add" data-id="' + p.id + '">+</button>';
+      }
+      h += '</div>';
+    }
+    return h + '</div>';
+  }
+  function reviewState() {
+    var a = kid(), t = total(), r = { ok: true, msg: '', action: '', target: '' };
+    if (!a) { r.ok = false; return r; }
+    var lim = limRest(a);
+    r.lim = lim; r.after = a.saldo_centavos - t;
+    if (t > a.saldo_centavos) { r.ok = false; r.msg = 'Saldo insuficiente: faltam ' + fmt(t - a.saldo_centavos) + '. Recarregue a carteira para confirmar o pedido.'; r.action = 'Recarregar carteira'; r.target = 'carteira'; }
+    else if (lim !== null && t > lim) { r.ok = false; r.msg = 'O pedido passa do limite diário. Reduza o pedido ou ajuste o limite.'; r.action = 'Ajustar limite'; r.target = 'controles'; }
+    return r;
+  }
+  function vReview() {
+    var a = kid(), l = lines(), st = reviewState();
+    var h = '<div class="pad"><button type="button" class="btn btn-ghost" style="height:44px" data-a="step" data-id="menu">Voltar ao cardápio</button>' +
+      '<h1 class="h1" style="margin-top:12px">Confirmar pedido</h1><p style="font-size:15px;color:#5F4330;margin-top:6px">Para ' + esc(a.nome) + ' · ' + esc(a.turma) + ' · retirada: ' + SLOTS[S.slot].toLowerCase() + '</p>' +
+      '<div class="card" style="padding:4px 16px;margin-top:14px">';
+    for (var i = 0; i < l.length; i++) { h += '<div class="kv row between"><span style="font-weight:600">' + l[i].n + ' × ' + esc(l[i].p.nome) + '</span><b>' + fmt(l[i].n * l[i].p.preco_centavos) + '</b></div>'; }
+    h += '<div class="kv row between" style="font-size:18px;font-weight:800"><span>Total</span><span>' + fmt(total()) + '</span></div></div>' +
+      '<div class="card" style="padding:4px 16px;margin-top:14px">' +
+      '<div class="kv row between"><span class="muted" style="font-weight:600">Saldo de ' + esc(primeiroNome(a)) + '</span><b>' + fmt(a.saldo_centavos) + '</b></div>' +
+      '<div class="kv row between"><span class="muted" style="font-weight:600">Limite diário restante</span><b>' + (st.lim === null ? 'Sem limite' : CF.fmtSigned(st.lim)) + '</b></div>' +
+      '<div class="kv row between"><span class="muted" style="font-weight:600">Saldo após o pedido</span><b>' + CF.fmtSigned(st.after) + '</b></div></div>';
+    if (!st.ok) {
+      h += '<div class="alert" role="alert" style="margin-top:14px">' + esc(st.msg) + '<button type="button" class="btn btn-dark btn-block" style="margin-top:10px;height:46px;font-size:15px" data-a="view" data-id="' + st.target + '">' + st.action + '</button></div>';
+    }
+    return h + '</div>';
+  }
+  function vStatus() {
+    var o = byId(S.pedidos, S.lastId);
+    if (!o) { return '<div class="pad"><p class="muted">Carregando pedido…</p></div>'; }
+    var a = byId(S.alunos, o.aluno_id), idx = ORDER.indexOf(o.status), names = ['Recebido pela cantina', 'Em preparo', 'Pronto para retirada', 'Entregue'];
+    var h = '<header class="hero" style="text-align:center;padding:28px 20px 22px"><div style="font-size:15px;font-weight:600">' + (idx === 3 ? 'Pedido entregue' : 'Pedido enviado para a cantina') + '</div>' +
+      '<h1 style="font-size:44px;font-weight:800;color:#FFFFFF">nº ' + o.numero + '</h1><div style="font-size:15px">' + (a ? esc(a.nome) + ' · ' + esc(a.turma) + ' · ' : '') + 'retirada: ' + esc((o.retirada || '').toLowerCase()) + '</div></header>' +
+      '<div class="pad"><div class="card" style="padding:10px 16px">';
+    for (var i = 0; i < names.length; i++) {
+      h += '<div class="step row' + (i < idx ? ' done' : (i === idx ? ' now' : '')) + '"><i>' + (i + 1) + '</i><span class="grow">' + names[i] + '</span>' + (i === idx ? '<span style="font-size:13px;font-weight:800;color:#8A4322">Agora</span>' : '') + '</div>';
+    }
+    h += '</div><p class="note" style="margin-top:14px">Na retirada, o aluno informa o nome ou o número do pedido no balcão.</p>' +
+      '<p class="muted" style="font-size:15px;text-align:center;margin-top:14px">' + fmt(o.total_centavos) + ' debitados da carteira' + (a ? ' · saldo atual ' + fmt(a.saldo_centavos) : '') + '</p>' +
+      '<button type="button" class="btn btn-outline btn-block" style="margin-top:14px;height:52px" data-a="again">Fazer outro pedido</button></div>';
+    return h;
+  }
+  function stickyPedir() {
+    if (S.view !== 'pedir') { return ''; }
+    if (S.step === 'menu' && count()) {
+      var c = count();
+      return '<div class="sticky"><button type="button" class="btn btn-primary btn-block" style="height:56px;justify-content:space-between" data-a="step" data-id="review"><span>Ver pedido · ' + (c === 1 ? '1 item' : c + ' itens') + '</span><span>' + fmt(total()) + '</span></button></div>';
+    }
+    if (S.step === 'review') {
+      var st = reviewState();
+      return '<div class="sticky"><button type="button" class="btn btn-primary btn-block' + (st.ok && !S.busy ? '' : ' off') + '" style="height:56px" data-a="confirm">' + (S.busy ? 'Enviando…' : 'Confirmar e pagar com a carteira') + '</button></div>';
+    }
+    return '';
+  }
+
+  /* ---------- Carteira ---------- */
+  function vCarteira() {
+    var a = kid(); if (!a) { return '<div class="pad"><p class="muted">Carregando…</p></div>'; }
+    var h = '<div class="pad"><h1 class="h1">Carteira</h1><div style="margin-top:14px">' + kidChips() + '</div>' +
+      '<div style="background:#4A2609;color:#F6E9DA;border-radius:18px;padding:18px 20px;margin-top:6px"><div style="font-size:15px;font-weight:600">Saldo de ' + esc(primeiroNome(a)) + '</div><div style="font-size:38px;font-weight:800;color:#FFFFFF">' + fmt(a.saldo_centavos) + '</div></div>' +
+      '<div class="card block" style="margin-top:16px"><h2 style="font-size:18px;font-weight:800">Recarregar</h2><div class="row" style="margin:12px -4px 0">';
+    var am = [2000, 5000, 10000], i;
+    for (i = 0; i < am.length; i++) { h += '<div style="width:33.333%;padding:0 4px"><button type="button" class="method' + (S.amount === am[i] ? ' on' : '') + '" data-a="amount" data-id="' + am[i] + '">' + fmt(am[i]) + '</button></div>'; }
+    h += '</div><div class="row" style="margin:8px -4px 0">';
+    var fs = [['pix', 'Pix'], ['cartao', 'Cartão']];
+    for (i = 0; i < fs.length; i++) { h += '<div style="width:50%;padding:0 4px"><button type="button" class="method' + (S.forma === fs[i][0] ? ' on' : '') + '" data-a="forma" data-id="' + fs[i][0] + '">' + fs[i][1] + '</button></div>'; }
+    h += '</div><button type="button" class="btn btn-primary btn-block' + (S.busy ? ' off' : '') + '" style="height:54px;margin-top:12px" data-a="recharge">Recarregar ' + fmt(S.amount) + '</button>' +
+      '<p class="muted" style="font-size:13px;text-align:center;margin-top:10px">Protótipo: recarga simulada, sem pagamento real.</p></div><h2 class="h2">Extrato</h2>';
+    if (!S.movs.length) { h += '<p class="muted">Nenhum lançamento.</p>'; }
+    for (i = 0; i < S.movs.length; i++) {
+      var m = S.movs[i], d = new Date(m.criado_em);
+      h += '<div class="row" style="min-height:60px;border-bottom:1px solid #E9DAC8"><div class="grow"><div style="font-size:15px;font-weight:700">' + esc(m.descricao) + '</div>' +
+        '<div class="muted" style="font-size:13px">' + d.getDate() + '/' + (d.getMonth() + 1) + ' às ' + CF.hora(m.criado_em) + '</div></div>' +
+        '<b style="font-size:16px;color:' + (m.valor_centavos < 0 ? '#4A2609' : '#8A4322') + '">' + (m.valor_centavos < 0 ? '− ' : '+ ') + fmt(m.valor_centavos) + '</b></div>';
+    }
+    return h + '</div>';
+  }
+
+  /* ---------- Controles ---------- */
+  function vControles() {
+    var a = kid(); if (!a) { return '<div class="pad"><p class="muted">Carregando…</p></div>'; }
+    var semLimite = a.limite_diario_centavos === null;
+    var h = '<div class="pad"><h1 class="h1">Controles</h1><div style="margin-top:14px">' + kidChips() + '</div>' +
+      '<div class="card block" style="margin-top:6px"><h2 style="font-size:18px;font-weight:800">Limite diário</h2><div class="row between" style="margin-top:12px">' +
+      '<button type="button" class="qbtn" style="width:52px;height:52px" aria-label="Diminuir limite em R$ 5,00" data-a="lim" data-id="-500">−</button>' +
+      '<b style="font-size:32px">' + (semLimite ? 'Sem limite' : fmt(a.limite_diario_centavos)) + '</b>' +
+      '<button type="button" class="qbtn plus" style="width:52px;height:52px" aria-label="Aumentar limite em R$ 5,00" data-a="lim" data-id="500">+</button></div>' +
+      '<p class="muted" style="font-size:14px;line-height:1.35;margin-top:10px">Valor máximo que ' + esc(primeiroNome(a)) + ' pode gastar por dia com a carteira.</p>' +
+      '<button type="button" class="btn btn-ghost btn-block" style="margin-top:10px;height:46px;font-size:15px" data-a="nolim">' + (semLimite ? 'Definir um limite' : 'Deixar sem limite') + '</button></div>' +
+      '<div class="card block" style="padding-bottom:6px"><h2 style="font-size:18px;font-weight:800;margin-bottom:6px">Categorias</h2>';
+    for (var i = 0; i < CF.CATS.length; i++) {
+      var c = CF.CATS[i], bl = (a.categorias_bloqueadas || []).indexOf(c[0]) >= 0;
+      h += '<div class="row" style="min-height:60px;border-top:1px solid #EFE2D2"><div class="grow"><div style="font-size:16px;font-weight:700">' + c[1] + '</div><div class="muted" style="font-size:13px;font-weight:600">' + (bl ? 'Bloqueado' : 'Liberado') + '</div></div>' +
+        '<button type="button" class="sw' + (bl ? '' : ' on') + '" role="switch" aria-checked="' + (!bl) + '" aria-label="' + c[1] + ' liberado" data-a="block" data-id="' + c[0] + '"><b></b></button></div>';
+    }
+    return h + '</div><p class="note">As regras valem para pedidos pelo app e para compras no balcão da cantina.</p></div>';
+  }
+
+  /* ---------- Render ---------- */
+  function render() {
+    var h;
+    if (!CF.configured) { h = '<div class="setup">Falta configurar a conexão com o Supabase. Abra o arquivo <b>assets/config.js</b> e preencha a URL do projeto e a chave pública.</div>'; }
+    else if (S.view === 'inicio') { h = vInicio(); }
+    else if (S.view === 'pedir') { h = S.step === 'review' ? vReview() : (S.step === 'status' ? vStatus() : vMenu()); }
+    else if (S.view === 'carteira') { h = vCarteira(); }
+    else { h = vControles(); }
+    var sc = $('screen'), top = sc.scrollTop, bar = sc.querySelector('.catbar'), left = bar ? bar.scrollLeft : 0;
+    sc.innerHTML = h;
+    sc.scrollTop = top;
+    bar = sc.querySelector('.catbar'); if (bar) { bar.scrollLeft = left; }
+    $('sticky').innerHTML = stickyPedir();
+    renderTabs();
+  }
+  function go(view, step) { S.view = view; if (step) { S.step = step; } render(); $('screen').scrollTop = 0; if (view === 'carteira') { loadMovs(); } }
+
+  /* ---------- Dados ---------- */
+  function loadAll() {
+    CF.get('alunos_view?select=*&familia=eq.' + encodeURIComponent(familia) + '&order=nome.asc', function (err, alunos) {
+      if (err || !alunos) { return; }
+      var ids = []; for (var i = 0; i < alunos.length; i++) { ids.push(alunos[i].id); }
+      if (!ids.length) { S.alunos = []; render(); return; }
+      CF.get('pedidos?select=*,pedido_itens(nome,quantidade)&aluno_id=in.(' + ids.join(',') + ')&criado_em=gte.' + encodeURIComponent(CF.todayISO()) + '&order=numero.desc', function (err2, pedidos) {
+        if (err2 || !pedidos) { return; }
+        var sig = JSON.stringify([alunos, pedidos]);
+        if (sig === S.sig) { return; }
+        S.sig = sig; S.alunos = alunos; S.pedidos = pedidos;
+        if (!byId(S.alunos, S.kid)) { S.kid = alunos[0].id; }
+        if (!S.busy) { render(); }
+        if (S.view === 'carteira') { loadMovs(); }
+      });
+    });
+  }
+  function loadMovs() {
+    var a = kid(); if (!a) { return; }
+    CF.get('movimentos?select=*&aluno_id=eq.' + a.id + '&order=criado_em.desc&limit=30', function (err, data) {
+      if (err || !data) { return; }
+      if (JSON.stringify(data) === JSON.stringify(S.movs)) { return; }
+      S.movs = data; if (S.view === 'carteira') { render(); }
+    });
+  }
+  function saveControles(limite, bloqueadas) {
+    var a = kid(); if (!a || S.busy) { return; }
+    S.busy = true;
+    a.limite_diario_centavos = limite; a.categorias_bloqueadas = bloqueadas; render();
+    CF.rpc('atualizar_controles', { p_aluno_id: a.id, p_limite: limite, p_bloqueadas: bloqueadas }, function (err) {
+      S.busy = false; S.sig = '';
+      if (err) { CF.toast(err); }
+      loadAll();
+    });
+  }
+
+  CF.delegate({
+    view: function (id) { go(id, id === 'pedir' && S.step === 'status' ? 'menu' : null); },
+    'go-pedir': function (id) { S.kid = id; S.cart = {}; go('pedir', 'menu'); },
+    'go-carteira': function (id) { S.kid = id; S.movs = []; go('carteira'); },
+    kid: function (id) {
+      S.kid = id; S.movs = [];
+      for (var i = 0; i < S.produtos.length; i++) { if (blocked(S.produtos[i])) { delete S.cart[S.produtos[i].id]; } }
+      render(); if (S.view === 'carteira') { loadMovs(); }
+    },
+    slot: function (id) { S.slot = Number(id); render(); },
+    cat: function (id) { S.cat = id; render(); },
+    add: function (id) { var p = byId(S.produtos, id); if (p && !blocked(p)) { S.cart[p.id] = (S.cart[p.id] || 0) + 1; render(); } },
+    dec: function (id) { var n = (S.cart[id] || 0) - 1; if (n <= 0) { delete S.cart[id]; } else { S.cart[id] = n; } render(); },
+    step: function (id) { S.step = id; render(); $('screen').scrollTop = 0; },
+    confirm: function () {
+      var st = reviewState(); if (!st.ok || S.busy) { return; }
+      var l = lines(), itens = [];
+      for (var i = 0; i < l.length; i++) { itens.push({ produto_id: l[i].p.id, qtd: l[i].n }); }
+      S.busy = true; render();
+      CF.rpc('criar_pedido', { p_origem: 'app', p_aluno_id: kid().id, p_retirada: SLOTS[S.slot], p_forma: 'carteira', p_itens: itens, p_recebido: null }, function (err, ped) {
+        S.busy = false;
+        if (err) { CF.toast(err); S.sig = ''; render(); loadAll(); return; }
+        S.cart = {}; S.lastId = ped.id; S.step = 'status'; S.sig = '';
+        render(); $('screen').scrollTop = 0; loadAll();
+      });
+    },
+    again: function () { S.step = 'menu'; S.cat = 'todos'; render(); },
+    amount: function (id) { S.amount = Number(id); render(); },
+    forma: function (id) { S.forma = id; render(); },
+    recharge: function () {
+      var a = kid(); if (!a || S.busy) { return; }
+      S.busy = true; render();
+      CF.rpc('recarregar_carteira', { p_aluno_id: a.id, p_valor: S.amount, p_forma: S.forma }, function (err) {
+        S.busy = false; S.sig = '';
+        if (err) { CF.toast(err); } else { CF.toast('Recarga simulada de ' + fmt(S.amount) + ' creditada.'); }
+        render(); loadAll(); loadMovs();
+      });
+    },
+    lim: function (id) {
+      var a = kid(); if (!a) { return; }
+      var atual = a.limite_diario_centavos === null ? 2000 : a.limite_diario_centavos;
+      saveControles(Math.max(0, Math.min(20000, atual + Number(id))), a.categorias_bloqueadas || []);
+    },
+    nolim: function () { var a = kid(); if (a) { saveControles(a.limite_diario_centavos === null ? 2500 : null, a.categorias_bloqueadas || []); } },
+    block: function (id) {
+      var a = kid(); if (!a) { return; }
+      var list = (a.categorias_bloqueadas || []).slice(), i = list.indexOf(id);
+      if (i >= 0) { list.splice(i, 1); } else { list.push(id); }
+      saveControles(a.limite_diario_centavos, list);
+    }
+  });
+
+  render();
+  if (!CF.configured) { return; }
+  CF.get('produtos?select=*&ativo=eq.true&order=ordem.asc', function (err, data) { if (err) { CF.toast(err); return; } S.produtos = data || []; render(); });
+  loadAll();
+  setInterval(loadAll, CF.cfg.INTERVALO_MS || 3000);
+})();
+</script>
+</body>
+</html>

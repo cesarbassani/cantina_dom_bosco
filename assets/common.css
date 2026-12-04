@@ -1,0 +1,43 @@
+/* Cantina Firenze — estilos compartilhados. Sem grid nem "gap" (compatível com Android 7). */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: #FAF3EA; color: #4A2609;
+  font-family: Figtree, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
+}
+button, input { font-family: inherit; color: inherit; }
+button { cursor: pointer; margin: 0; }
+h1, h2, p { margin: 0; }
+.muted { color: #6B4A33; }
+.row { display: flex; align-items: center; }
+.between { justify-content: space-between; }
+.grow { flex: 1 1 0%; min-width: 0; }
+
+.btn { height: 48px; padding: 0 18px; border-radius: 12px; border: 0; font-size: 16px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.btn-primary { background: #A5502C; color: #FFFFFF; }
+.btn-dark { background: #4A2609; color: #FFFFFF; }
+.btn-ghost { background: transparent; border: 1.5px solid #D9C3A8; color: #4A2609; }
+.btn-outline { background: transparent; border: 2px solid #4A2609; color: #4A2609; }
+.btn[disabled], .btn.off { background: #8C7765; color: #FFFFFF; border-color: #8C7765; }
+.btn-block { display: flex; width: 100%; }
+.btn-lg { height: 60px; border-radius: 16px; font-size: 19px; }
+
+.chip { height: 44px; padding: 0 16px; margin: 0 8px 8px 0; border-radius: 22px; border: 1.5px solid #E2CFB8; background: #FFFBF6; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.chip.on { background: #4A2609; border-color: #4A2609; color: #FFFFFF; }
+
+.card { background: #FFFBF6; border: 1.5px solid #E9DAC8; border-radius: 16px; }
+.tag { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 13px; font-weight: 800; border: 1.5px solid #4A2609; }
+.tag-dark { background: #4A2609; color: #FFFFFF; }
+.tag-light { background: #FFFBF6; color: #4A2609; }
+
+.qbtn { width: 44px; height: 44px; border-radius: 12px; border: 1.5px solid #E2CFB8; background: #FAF3EA; font-size: 22px; font-weight: 700; padding: 0; }
+.qbtn.plus { background: #4A2609; border-color: #4A2609; color: #FFFFFF; }
+
+.alert { padding: 14px 16px; border-radius: 14px; border: 2px solid #4A2609; background: #FFFBF6; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.note { padding: 14px 16px; border-radius: 14px; background: #F1D9B5; font-size: 15px; line-height: 1.4; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; -webkit-transform: translateX(-50%); transform: translateX(-50%); max-width: 90%; padding: 14px 20px; border-radius: 14px; background: #2E1604; color: #FFFFFF; font-size: 16px; font-weight: 700; z-index: 50; display: none; }
+.toast.show { display: block; }
+
+.setup { margin: 24px; padding: 20px; border-radius: 16px; border: 2px solid #4A2609; background: #FFFBF6; font-size: 17px; line-height: 1.5; }
