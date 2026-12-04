@@ -8,7 +8,8 @@ Protótipo de teste com dados fictícios. O PDV roda no navegador do Elgin M10 e
 index.html          página inicial com os dois links
 pdv/index.html      PDV: Caixa, Pedidos e Resumo
 app/index.html      App: Início, Pedir, Carteira e Controles
-assets/config.js    URL e chave pública do Supabase (preencher)
+assets/config.js    URL e chave pública do Supabase (você cria a partir de config.example.js)
+assets/config.example.js  modelo do config.js
 assets/common.js    funções compartilhadas
 assets/common.css   estilos compartilhados
 assets/logo.png
@@ -23,10 +24,20 @@ netlify.toml
 
 Não há etapa de build: são arquivos estáticos em JavaScript ES5, sem dependências.
 
+## Atenção: há três arquivos `index.html`
+
+Cada um fica na sua pasta e eles não são intercambiáveis. A primeira linha de cada arquivo diz qual é:
+
+- `index.html` (raiz): página inicial com os dois links.
+- `pdv/index.html`: o PDV.
+- `app/index.html`: o app.
+
+Para atualizar, copie a pasta inteira por cima do repositório, mantendo a estrutura. O pacote não traz `assets/config.js`, então a sua configuração não é sobrescrita.
+
 ## Como colocar no ar
 
 1. **Banco:** no Supabase, abra o projeto `cantina_dom_bosco`, vá em SQL Editor, cole o conteúdo de `supabase/schema.sql` e execute. O script pode ser executado de novo para zerar os dados de teste (ele apaga e recria as tabelas do protótipo).
-2. **Configuração:** em `assets/config.js`, preencha `SUPABASE_URL` e `SUPABASE_KEY` com a URL do projeto e a chave pública (publishable ou anon). Nunca use a chave secreta (service_role).
+2. **Configuração:** copie `assets/config.example.js` para `assets/config.js` e preencha `SUPABASE_URL` e `SUPABASE_KEY` com a URL do projeto e a chave pública (publishable ou anon). Nunca use a chave secreta (service_role).
 3. **Netlify:** importe o repositório. Deixe o comando de build vazio e o diretório de publicação como a raiz (`.`).
 4. **Endereços:** `https://SEU-SITE.netlify.app/pdv/` no M10 e `https://SEU-SITE.netlify.app/app/` no celular.
 

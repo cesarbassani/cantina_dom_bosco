@@ -1,9 +1,13 @@
 <!doctype html>
+<!-- ARQUIVO: app/index.html — app de pais e alunos (fica na pasta app/) -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#4A2609">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="../assets/icon-192.png">
 <title>Cantina Firenze — App</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="../assets/common.css">
@@ -350,6 +354,7 @@
     }
   });
 
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').then(null, function () {}); }
   render();
   if (!CF.configured) { return; }
   CF.get('produtos?select=*&ativo=eq.true&order=ordem.asc', function (err, data) { if (err) { CF.toast(err); return; } S.produtos = data || []; render(); });
