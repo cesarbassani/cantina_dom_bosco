@@ -2,7 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- O PDV é desenhado para 1280 px de largura. Com width=1280 o navegador do M10 reduz a página
+     para caber na tela, em vez de tratar a tela como se tivesse ~850 px. -->
+<meta name="viewport" content="width=1280, user-scalable=no">
+<meta name="theme-color" content="#4A2609">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="../assets/icon-192.png">
 <title>PDV — Cantina Firenze</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="../assets/common.css">
@@ -14,6 +20,7 @@
 .navb.on { background: #6B3A14; color: #FFFFFF; }
 .navb span { display: block; margin-top: 4px; }
 .badge { position: absolute; top: 6px; right: 8px; min-width: 22px; height: 22px; line-height: 22px; border-radius: 11px; background: #E3B36B; color: #4A2609; font-size: 13px; font-weight: 800; text-align: center; padding: 0 5px; }
+.navb.fs { margin-top: auto; margin-bottom: 0; display: none; }
 .view { flex: 1 1 0%; min-width: 0; display: none; height: 100%; }
 .view.on { display: flex; }
 .col { display: flex; flex-direction: column; min-height: 0; }
@@ -92,6 +99,7 @@
     <button type="button" class="navb on" id="nav-caixa" data-a="view" data-id="caixa"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l-1 11H5L4 9zM8 9V7a4 4 0 0 1 8 0v2"></path></svg><span>Caixa</span></button>
     <button type="button" class="navb" id="nav-pedidos" data-a="view" data-id="pedidos"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6"></path></svg><span>Pedidos</span><b class="badge" id="badge" style="display:none"></b></button>
     <button type="button" class="navb" id="nav-resumo" data-a="view" data-id="resumo"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 20v-6M12 20V6M17 20v-9"></path></svg><span>Resumo</span></button>
+    <button type="button" class="navb fs" id="nav-fs" data-a="fullscreen"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg><span id="fs-label">Tela cheia</span></button>
   </nav>
 
   <div class="view on" id="v-caixa">
@@ -452,6 +460,11 @@
       S.modal = null; S.done = null; S.alunoId = null; S.query = ''; S.cat = 'todos'; $('q').value = '';
       renderModal(); renderCaixa();
     },
+    fullscreen: function () {
+      var d = document, el = d.documentElement;
+      if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
+      else { (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+    },
     filtro: function (id) { S.filtro = id; renderPedidos(); },
     advance: function (id) {
       if (S.busyOrder) { return; }
@@ -467,6 +480,17 @@
     if (ev.target.id === 'q') { S.query = ev.target.value; renderGrid(); }
     if (ev.target.id === 'sq') { S.sq = ev.target.value; renderPickList(); }
   });
+
+  /* Tela cheia: o botão só aparece no navegador comum; aberto pelo ícone da tela inicial ele não é necessário. */
+  (function () {
+    var el = document.documentElement, can = el.requestFullscreen || el.webkitRequestFullscreen;
+    var installed = window.matchMedia && (window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches);
+    if (can && !installed) { $('nav-fs').style.display = 'block'; }
+    function sync() { $('fs-label').textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? 'Sair' : 'Tela cheia'; }
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').then(null, function () {}); }
+  })();
 
   renderCaixa(); renderPedidos(); renderResumo();
   if (!CF.configured) {

@@ -12,6 +12,9 @@ assets/config.js    URL e chave pública do Supabase (preencher)
 assets/common.js    funções compartilhadas
 assets/common.css   estilos compartilhados
 assets/logo.png
+assets/icon-*.png   ícones do PDV instalado
+pdv/manifest.json   instalação do PDV em tela cheia
+pdv/sw.js           service worker mínimo (sem cache)
 supabase/schema.sql tabelas, regras e dados de exemplo
 netlify.toml
 ```
@@ -24,6 +27,13 @@ Não há etapa de build: são arquivos estáticos em JavaScript ES5, sem depend�
 2. **Configuração:** em `assets/config.js`, preencha `SUPABASE_URL` e `SUPABASE_KEY` com a URL do projeto e a chave pública (publishable ou anon). Nunca use a chave secreta (service_role).
 3. **Netlify:** importe o repositório. Deixe o comando de build vazio e o diretório de publicação como a raiz (`.`).
 4. **Endereços:** `https://SEU-SITE.netlify.app/pdv/` no M10 e `https://SEU-SITE.netlify.app/app/` no celular.
+
+## PDV em tela cheia no M10
+
+- A página do PDV usa `width=1280` no viewport, então o navegador reduz o layout para caber na tela do M10 em vez de ampliá-lo.
+- **Instalar (recomendado):** no Chrome do M10, abra `/pdv/`, toque nos três pontos > "Adicionar à tela inicial" ou "Instalar aplicativo". Aberto pelo ícone, o PDV ocupa a tela inteira, em paisagem, sem barra de endereço.
+- **Sem instalar:** toque em "Tela cheia" na barra lateral do PDV. O navegador sai da tela cheia ao recarregar a página.
+- O `pdv/sw.js` não guarda nada em cache; ele existe só para permitir a instalação.
 
 ## Roteiro de teste
 
